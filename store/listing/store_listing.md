@@ -54,8 +54,8 @@ offline converter
 
 ## Other fields
 - Category: Productivity (subcategory: none) — or Books & reference
-- Privacy policy URL: https://<your-github-name>.github.io/<repo-name>/privacy.html  (after the GitHub page is made)
-- Website: https://github.com/<your-github-name>/<repo-name>
+- Privacy policy URL: https://guangzhen-06.github.io/foldy-ebook-converter/privacy.html
+- Website: https://github.com/Guangzhen-06/foldy-ebook-converter
 - Support contact: the GitHub "Issues" page of the repository
 - Copyright and trademark info: © 2026 Guangzhen
 - Additional system requirements: Calibre (free) must be installed separately. Microsoft Edge (included with Windows).
