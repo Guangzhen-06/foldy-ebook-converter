@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ebook Converter</title>
+<link rel="icon" href="/favicon.ico">
+<script>/* apply the saved theme before anything is painted, so there is no white flash */
+(function(){try{document.documentElement.setAttribute("data-palette",new URLSearchParams(location.search).get("ec_palette")||localStorage.getItem("ec_palette")||"navy");}catch(e){document.documentElement.setAttribute("data-palette","navy");}try{var t=localStorage.getItem("ec_theme")||"system";if(t==="system")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
+</script>
+<style>
+/* Layout concept: Agent Hero's paper-white page with mono labels and gradient-outlined headline boxes.
+   The star is Clawd (right) with a soft shadow. The dot-matrix "pixel writing" from AI Runtime is used
+   ONLY for the title and the big counters; everything you must read is normal type.
+   Speed rules: no blur effects, no filters, only opacity/transform animations. */
+:root{
+  --paper:#efece6; --paper2:#e6e2da; --ink:#141414; --dim:#5b5853; --faint:#8a867f;
+  --line:rgba(20,20,20,.16); --grid:rgba(20,20,20,.08);
+  --tint:rgba(255,255,255,.35); --tint2:rgba(255,255,255,.22); --tint3:rgba(255,255,255,.5);
+  --edge:rgba(20,20,20,.5); --edge2:rgba(20,20,20,.56); --edge3:rgba(20,20,20,.25);
+  --wash:rgba(20,20,20,.07); --wash2:rgba(20,20,20,.12); --shade:rgba(20,20,20,.26);
+  --raise:#fff; --raise2:#f7f5f0; --press:#3a3836; --presst:#fff; --disbg:#d3cfc7; --disfg:#57544f;
+  --char:#2a2928; --char2:#3d3a38;
+  --accent:#E8704F; --accent-soft:rgba(232,112,79,.14);   /* the ONLY colour besides black: the mascot's own orange */
+  --pad:clamp(16px,3.2vw,40px);                           /* side spacing shrinks with the window, nothing wraps or clips */
+  --sans:"Schibsted Grotesk","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono","Cascadia Mono",Consolas,ui-monospace,monospace;
+  color-scheme:light;
+}
+/* DARK THEME: only the colour tokens change. Black becomes warm off-white, paper becomes near-black, the orange stays. */
+html[data-theme=dark]{
+  --paper:#171615; --paper2:#100f0e; --ink:#efece6; --dim:#aaa69e; --faint:#8a867f;
+  --line:rgba(239,236,230,.18); --grid:rgba(239,236,230,.08);
+  --accent-soft:rgba(232,112,79,.18);
+  --tint:rgba(255,255,255,.05); --tint2:rgba(255,255,255,.03); --tint3:rgba(255,255,255,.08);
+  --edge:rgba(239,236,230,.5); --edge2:rgba(239,236,230,.56); --edge3:rgba(239,236,230,.25);
+  --wash:rgba(239,236,230,.09); --wash2:rgba(239,236,230,.16); --shade:rgba(0,0,0,.55);
+  --raise:#24221f; --raise2:#1f1d1b; --press:#ffffff; --presst:#141414; --disbg:#2b2926; --disfg:#8f8b84;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+/* Scroll bars: no arrows, no grey box. Just a thin black line that shows how far you have scrolled. */
+::-webkit-scrollbar{width:9px;height:9px;background:transparent}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--ink,#000);border-left:3.5px solid transparent;border-right:3.5px solid transparent;background-clip:padding-box;min-height:36px}
+::-webkit-scrollbar-thumb:hover{border-left-width:3px;border-right-width:3px}
+body{margin:0;background:var(--paper2);color:var(--ink);font:400 15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;
+  padding-block:0 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.05em;text-transform:uppercase}
+
+/* ---------- the app window ---------- */
+.win{position:relative;background:var(--paper)}
+
+.nav{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:clamp(8px,1.6vw,20px);min-height:58px;padding:0 var(--pad);border-bottom:1px solid var(--line);background:var(--paper)}
+.brand{display:flex;align-items:center;gap:10px;font:500 13px var(--mono);letter-spacing:.07em}
+.brand canvas{width:36px;height:24px;image-rendering:pixelated}
+.tabs{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.tab{position:relative;display:flex;align-items:stretch;min-height:40px;font:500 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--dim);border:1px solid transparent}
+.tab .n{display:grid;place-items:center;width:38px;border-right:1px solid var(--line)}
+.tab .t{display:grid;place-items:center;padding:0 14px}
+.tab:hover{color:var(--ink);border-color:var(--line)}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--ink);background:var(--tint)}
+.tab[aria-selected=true] .n{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+.tools{display:flex;align-items:center;gap:14px}
+.pillstat{display:flex;align-items:center;gap:8px;font:500 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+.dot{width:8px;height:8px;background:var(--ink);flex:none}
+.dot.bad{background:var(--accent)}
+.switch{display:flex;align-items:center;gap:8px;font:500 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;min-height:36px;color:var(--dim)}
+.switch .tr{width:34px;height:18px;border:1px solid var(--ink);border-radius:999px;position:relative;background:transparent;transition:background .2s}
+.switch .tr::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--ink);transition:transform .2s}
+.switch[aria-checked=true] .tr{background:var(--ink)}
+.switch[aria-checked=true] .tr::after{transform:translateX(16px);background:var(--paper)}
+.help-btn{width:36px;height:36px;border:1px solid var(--line);border-radius:50%;font:500 13px var(--mono)}
+.help-btn:hover{border-color:var(--ink)}
+
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px var(--pad);background:var(--accent-soft);border-bottom:2px solid var(--accent)}
+.banner p{margin:0;flex:1 1 320px;font-size:14px}
+.banner b{font-weight:600}
+.help{padding:14px var(--pad);border-bottom:1px solid var(--line);background:var(--tint);font-size:14px}
+.help ol{margin:0;padding-left:20px;display:grid;gap:2px}
+
+/* ---------- main area ---------- */
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0 clamp(20px,3.4vw,44px);padding:26px var(--pad) 8px}
+.main>*{min-width:0}
+.eyebrow{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 10px}
+/* the title boxes: the whole outline (cut corner included) is ONE drawn line, so the diagonal is exactly as thick as the straight sides */
+.hbox{position:relative;flex:none;display:block;padding:10px 18px 10px 16px}
+.hbox .frame{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.hbox .frame polygon{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:miter}
+.dots{display:block}
+.title{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;margin:0 0 12px}   /* never wraps: the letters get smaller instead */
+.sub{margin:0 0 18px;color:var(--dim);max-width:none;text-wrap:balance}
+
+.fmt{display:grid;gap:8px;margin-bottom:16px}
+.row{display:flex;align-items:center;gap:12px}
+.row .k{flex:none;width:48px;font:500 12px var(--mono);letter-spacing:.06em;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+/* format buttons: every state sets BOTH background and text colour, so text can never vanish */
+.chip{min-width:54px;height:34px;padding:0 12px;border:1px solid var(--edge2);font:500 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink);background:transparent}
+.chip[aria-pressed=false]:hover:not(:disabled){border-color:var(--ink);background:var(--raise);color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chip[aria-pressed=true]:hover:not(:disabled){background:var(--press);color:var(--presst);border-color:var(--press)}
+.chip:disabled{cursor:not-allowed;color:var(--faint);border-style:dashed;border-color:var(--edge3);background:transparent}
+/* a fixed value (not a choice), for example "AUTO-DETECT": shown as a plain label, not as a button */
+.chip.fixed:disabled,.chip.fixed[aria-pressed=true]:disabled{cursor:default;background:var(--wash);color:var(--ink);border:1px solid transparent}
+
+.brk{position:relative}   /* (the curved corner marks that used to sit around these boxes are gone) */
+
+.drop{border:1px solid var(--edge);margin:6px 5px 14px 5px;padding:0 18px 16px;min-height:116px;display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:12px;min-width:0;background:var(--tint2);transition:background .15s}
+.drop.over{background:var(--accent-soft)}
+/* the black band across the top of the box: file icon + the heading in plain uppercase text */
+.drop .bandrow{margin:0 -18px;min-height:46px;padding:10px 16px;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--paper)}
+.drop .bandrow svg{flex:none}
+.drop h2{margin:0;font:600 16px/1.3 var(--sans);color:var(--paper);overflow-wrap:anywhere}
+.drop p{margin:0;color:var(--dim);font-size:14px}
+.drop .acts{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.btn{height:44px;padding:0 20px;font:500 12.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--ink);background:transparent;display:inline-flex;align-items:center;gap:8px;transition:background .15s,color .15s}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.edge{border:2px solid var(--accent)}
+.btn.edge:hover{color:var(--ink);background:var(--accent-soft)}
+.link{font:500 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;text-decoration:underline;text-underline-offset:3px;min-height:36px;padding:0 4px;color:var(--ink)}
+kbd{font:500 11px var(--mono);border:1px solid var(--line);padding:1px 5px;border-radius:3px;background:var(--tint3)}
+
+.files{list-style:none;margin:0 0 12px;padding:0;border-top:1px solid var(--line);max-height:132px;overflow:auto}
+.files li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;min-height:40px;border-bottom:1px solid var(--line);font-size:14px}
+.files .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files .fm{font:500 11px var(--mono);letter-spacing:.05em;border:1px solid var(--line);padding:2px 7px;color:var(--dim)}
+.x{width:36px;height:36px;font-size:16px;color:var(--dim);display:grid;place-items:center}
+.x:hover{color:var(--ink);background:var(--wash)}
+.saveto{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:14px;margin-bottom:16px}
+.saveto .k{font:500 12px var(--mono);letter-spacing:.06em;color:var(--dim)}
+
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.win>.actionbar{position:sticky;bottom:0;z-index:5;padding:12px calc(var(--pad) + 84px) 12px var(--pad);min-height:76px;background:var(--paper);border-top:1px solid var(--ink);border-bottom:1px solid var(--line);margin-top:6px}
+.cta{height:52px;padding:0 34px 0 28px;background:var(--ink);color:var(--paper);font:500 13px var(--mono);letter-spacing:.09em;text-transform:uppercase;display:inline-flex;align-items:center;gap:12px;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);transition:filter .15s}
+.cta:hover:not(:disabled){filter:brightness(1.3)}
+.cta:disabled{background:var(--disbg);color:var(--disfg);cursor:not-allowed}
+.cta .g{width:14px;height:14px;background:var(--accent);display:inline-block}
+.cta:disabled .g{background:var(--faint)}
+.progwrap{flex:1 1 240px;min-width:200px}
+.progwrap .lab{display:flex;justify-content:space-between;gap:10px;font:500 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.bar{height:8px;background:var(--wash2)}
+.bar>i{display:block;height:100%;width:0;background:var(--accent);transition:width .5s cubic-bezier(.2,.7,.2,1)}
+
+/* ---------- Foldy on the floor (no pedestal and no ring: just a soft shadow, plus a warm glow while he works) ---------- */
+.stage{position:relative;display:flex;flex-direction:column;align-items:center}
+.bubble{align-self:stretch;margin:4px 6px 14px;padding:12px 16px;border:1px solid var(--edge);background:var(--raise2);font-size:14.5px;min-height:62px;display:flex;align-items:center}
+.bubble p{margin:0}
+.bubble .tail{position:absolute;left:50%;bottom:-8px;width:14px;height:14px;margin-left:-7px;background:var(--raise2);border-right:1px solid var(--edge);border-bottom:1px solid var(--edge);transform:rotate(45deg)}
+/* --s is the size of ONE mascot pixel on screen (a whole number, set by app.js to fit the window).
+   The drawing is 60 x 40 pixels and is centred, exactly like in the plugin, so the laptop on the left is never cut off. */
+.stage{--s:4px}
+.ped{position:relative;width:100%;height:calc(40 * var(--s) + 36px);margin-top:calc(-3 * var(--s))}
+.clawd{position:absolute;left:calc(50% - 30 * var(--s));bottom:26px;width:calc(60 * var(--s));height:calc(40 * var(--s));image-rendering:pixelated;cursor:pointer}
+.shadow{position:absolute;left:calc(50% + 9 * var(--s));bottom:12px;width:calc(46 * var(--s));height:calc(7 * var(--s));margin-left:calc(-23 * var(--s));background:radial-gradient(closest-side,var(--shade),rgba(20,20,20,0))}
+.glow{position:absolute;left:calc(50% + 9 * var(--s));bottom:calc(8 * var(--s));width:calc(54 * var(--s));height:calc(34 * var(--s));margin-left:calc(-27 * var(--s));background:radial-gradient(closest-side,rgba(232,112,79,.26),rgba(232,112,79,0));opacity:0;transition:opacity .5s;pointer-events:none}
+.working .glow{opacity:1}
+.hop{animation:hop .9s steps(9,end)}
+@keyframes hop{0%{transform:translateY(0)}25%{transform:translateY(-22px)}50%{transform:translateY(-34px)}75%{transform:translateY(-14px)}100%{transform:translateY(0)}}
+.counts{display:flex;gap:14px;margin:6px 0 0;padding:0;width:100%;max-width:400px;border-top:1px solid var(--line)}
+.counts div{flex:1;padding:12px 0 0;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.counts div+div{padding-left:14px;border-left:1px solid var(--line)}
+.counts dd{margin:0}
+.counts dt{font:500 12px var(--mono);letter-spacing:.06em;color:var(--dim)}
+
+/* ---------- results ---------- */
+.results{padding:14px var(--pad) 26px}
+.results header{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--ink);padding-bottom:8px}
+.results header .n{color:var(--dim)}
+.list{list-style:none;margin:0;padding:0;max-height:270px;overflow:auto}
+.list li{display:grid;grid-template-columns:34px 104px minmax(0,1fr) auto;gap:10px;align-items:start;padding:11px 0;border-bottom:1px solid var(--line);animation:rv .5s cubic-bezier(.2,.7,.2,1) both}
+.list .i{font:400 12px var(--mono);color:var(--dim);padding-top:2px}
+/* status = a word AND a square marker (never colour alone): done = solid black, skipped = hollow, failed = orange */
+.list .st{display:flex;align-items:center;gap:8px;font:500 12px var(--mono);letter-spacing:.06em;padding-top:2px;color:var(--ink)}
+.list .st::before{content:"";width:10px;height:10px;flex:none;box-sizing:border-box}
+.list .done::before{background:var(--ink)}
+.list .skipped{color:var(--dim)}.list .skipped::before{border:2px solid var(--dim)}
+.list .failed{font-weight:600}.list .failed::before{background:var(--accent)}
+.list .nm{font-weight:600;font-size:14.5px;overflow-wrap:anywhere}
+.list .why{display:block;color:var(--dim);font-size:14px;font-weight:400;overflow-wrap:anywhere}
+.list .show{font:500 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;text-decoration:underline;text-underline-offset:3px;min-height:34px;padding:0 6px}
+.empty{padding:26px 0;color:var(--dim);font-size:14px}
+@keyframes rv{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.foot{padding-right:104px!important;display:flex;flex-wrap:wrap;gap:6px 18px;padding:12px var(--pad) 16px;border-top:1px solid var(--line);color:var(--dim);font:400 12px var(--mono);letter-spacing:.03em}
+
+.calm *,.calm *::before,.calm *::after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Half-screen windows (about 700 to 1100 px wide): keep the SAME two-column layout, just more compact */
+@media (max-width:1100px){
+  .brand span{display:none}                               /* the icon is enough; the title is right below */
+  .pillstat #calText{display:none}                        /* the square still shows Calibre's state; its words are in the tooltip */
+  .tab .n{width:30px}.tab .t{padding:0 9px}
+  .tabs{gap:4px}.tools{gap:10px}
+  .chip{min-width:46px;padding:0 9px}
+}
+/* Very narrow windows (under 700 px): one column */
+@media (max-width:700px){
+  .main{grid-template-columns:minmax(0,1fr)}
+  .stage{margin:18px 0 8px}                                /* the controls come first, Clawd below them */
+  .nav{grid-template-columns:auto 1fr}.tools{grid-column:1 / -1;justify-content:flex-end}
+  .list li{grid-template-columns:28px 96px minmax(0,1fr)}.list .show{grid-column:3}
+}
+
+/* ---------- engine picker (like the model menu of an AI app) ---------- */
+.engine{position:relative}
+.engbtn{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--line);font:500 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink)}
+.engbtn:hover,.engbtn[aria-expanded=true]{border-color:var(--ink)}
+.engbtn .ek{color:var(--dim)}
+.engbtn .caret{width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.menu{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:min(330px,calc(100vw - 24px));background:var(--raise2);border:1px solid var(--ink);box-shadow:5px 5px 0 var(--accent);padding:6px 0}
+.menu .mh{margin:0;padding:8px 16px 6px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.menu button{display:grid;gap:2px;width:100%;text-align:left;padding:10px 16px 10px 36px;position:relative;color:var(--ink)}
+.menu button:hover,.menu button:focus-visible{background:var(--wash)}
+.menu button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.menu button::before{content:"";position:absolute;left:14px;top:16px;width:10px;height:10px;border:2px solid var(--dim)}
+.menu button[aria-checked=true]::before{background:var(--accent);border-color:var(--accent)}
+.menu .mt{font:600 14.5px var(--sans);display:flex;align-items:center;gap:8px}
+.menu .mt em{font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;font-style:normal;color:var(--dim);border:1px solid var(--line);padding:1px 6px}
+.menu button:disabled{opacity:.55;cursor:not-allowed}
+.menu .md{font-size:13px;color:var(--dim);line-height:1.4}
+@media (max-width:1100px){.engbtn .ek{display:none}}
+
+/* ---------- the sleeping mascot (bottom right) and its settings panel ---------- */
+.sleeper{position:fixed;left:0;top:0;z-index:9;width:88px;height:52px;padding:0;display:block;border-radius:6px;cursor:grab;touch-action:none;user-select:none}
+.sleeper.drag{cursor:grabbing}
+/* when Clawd wakes up he holds a sign that says SETTINGS (drawn inside his picture, see sleeperSvg in app.js) */
+.sleeper{overflow:visible}
+.sleeper svg{overflow:visible}
+.sleeper.drag .sign,.sleeper[aria-expanded=true] .sign{display:none}
+.sleeper svg{display:block;width:88px;height:52px}
+.sheet{position:fixed;left:0;top:0;z-index:10;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 24px);overflow:auto;background:var(--raise2);border:1px solid var(--ink);box-shadow:6px 6px 0 var(--accent)}
+.sheet header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;background:var(--ink);color:var(--paper)}
+.sheet header #sheetTitle{font:600 16px/1.3 var(--sans);letter-spacing:0;text-transform:uppercase}   /* same bold heading as "DROP THE FILES HERE" */
+.sheet header button{width:34px;height:34px;font-size:15px;color:var(--paper);display:grid;place-items:center}
+.sheet header button:focus-visible{outline-color:var(--paper)}
+.sheet .grp{padding:14px 16px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.sheet .grp:last-child{border-bottom:0}
+.sheet .lab{font:500 12px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--dim)}
+.sheet .seg{display:flex;gap:6px;flex-wrap:wrap}
+.sheet .note{margin:0;font-size:13px;color:var(--dim)}
+.sheet .switch{color:var(--ink);justify-content:space-between;width:100%;font-size:12.5px}
+
+/* ---- real-app overrides: the page fills the whole window ---- */
+body{padding:0;background:var(--paper)}
+.win{max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;min-height:100vh;display:flex;flex-direction:column}
+.results{flex:1 1 auto}
+.list{max-height:none}
+.nav{position:sticky;top:0;z-index:6}
+
+/* ---------- Foldy colours. Indigo is the one accent; Navy and Charcoal each have a light and a dark theme ---------- */
+:root{--accent:#6C63FF;--accent-soft:rgba(108,99,255,.14)}
+html[data-theme=dark]{--accent-soft:rgba(108,99,255,.22)}
+html[data-palette=navy]{--paper:#E8EEF7;--paper2:#DCE5F1;--ink:#121A2A;--dim:#4F5B70;--faint:#6E7A8E;--raise:#FFFFFF;--raise2:#F3F7FC;--disbg:#CBD5E3;--disfg:#4F5B70;--press:#1F2B45;--char:#1F2B45;--char2:#2E3B57;--line:rgba(18,26,42,.16);--grid:rgba(18,26,42,.08);--edge:rgba(18,26,42,.5);--edge2:rgba(18,26,42,.56);--edge3:rgba(18,26,42,.25);--wash:rgba(18,26,42,.07);--wash2:rgba(18,26,42,.12);--shade:rgba(18,26,42,.26)}
+html[data-palette=navy][data-theme=dark]{--paper:#0F1A2E;--paper2:#0A1322;--ink:#E8EEF7;--dim:#A9B4C6;--faint:#8A96AB;--raise:#17243B;--raise2:#132036;--disbg:#1C2A42;--disfg:#8C98AD;--press:#FFFFFF;--presst:#0F1A2E;--line:rgba(232,238,247,.18);--grid:rgba(232,238,247,.08);--edge:rgba(232,238,247,.5);--edge2:rgba(232,238,247,.56);--edge3:rgba(232,238,247,.25);--wash:rgba(232,238,247,.09);--wash2:rgba(232,238,247,.16);--shade:rgba(0,0,0,.55)}
+html[data-palette=charcoal]{--paper:#F6F3EC;--paper2:#ECE7DD;--raise:#FFFFFF;--raise2:#FBF9F4}
+html[data-palette=charcoal][data-theme=dark]{--paper:#1C1C21;--paper2:#141418;--ink:#EEEDF2;--dim:#A8A7B0;--faint:#8C8B94;--raise:#26262C;--raise2:#222227;--disbg:#2C2C33;--disfg:#8F8E97;--press:#FFFFFF;--presst:#1C1C21}
+/* the big Foldy: a 40 x 32 pixel picture, each pixel --s screen pixels, centred, with a soft shadow under its feet */
+.ped{height:calc(32 * var(--s) + 30px)!important;margin-top:0!important}
+.clawd{left:calc(50% - 20 * var(--s))!important;width:calc(40 * var(--s))!important;height:calc(32 * var(--s))!important;bottom:22px!important}
+.shadow{left:50%!important;width:calc(22 * var(--s))!important;margin-left:calc(-11 * var(--s))!important;height:calc(3 * var(--s))!important;bottom:calc(22px - 1.5 * var(--s))!important}
+.glow{left:50%!important;width:calc(36 * var(--s))!important;height:calc(30 * var(--s))!important;margin-left:calc(-18 * var(--s))!important;bottom:22px!important;background:radial-gradient(closest-side,rgba(108,99,255,.30),rgba(108,99,255,0))!important}
+.brand canvas{width:32px!important;height:32px!important}
+.sleeper{height:auto!important;background:none;border:0}
+.sleeper canvas{display:block;width:88px;height:52px;image-rendering:pixelated}
+.sl-lab{display:block;text-align:center;font:600 10px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-top:2px}
+</style>
+</head>
+<body>
+<main class="win" id="app">
+  <header class="nav">
+    <div class="brand"><canvas id="brand" width="32" height="32" aria-hidden="true"></canvas><span>EBOOK CONVERTER</span></div>
+    <div class="tabs" role="tablist" aria-label="Conversion mode">
+      <button class="tab" role="tab" data-mode="1" aria-selected="true" tabindex="0"><span class="n">01</span><span class="t">Any &rarr; PDF</span></button>
+      <button class="tab" role="tab" data-mode="2" aria-selected="false" tabindex="-1"><span class="n">02</span><span class="t">PDF &rarr; Other</span></button>
+      <button class="tab" role="tab" data-mode="3" aria-selected="false" tabindex="-1"><span class="n">03</span><span class="t">Custom</span></button>
+    </div>
+    <div class="tools">
+      <div class="engine">
+        <button class="engbtn" id="engBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="engMenu" title="Conversion engine for PDF results"><span class="ek">ENGINE</span><span id="engName">Auto</span><span class="caret" aria-hidden="true"></span></button>
+        <div class="menu" id="engMenu" role="menu" aria-label="Conversion engine" hidden>
+          <p class="mh">For PDF results</p>
+          <button role="menuitemradio" aria-checked="true" data-v="auto"><span class="mt">Auto<em>Recommended</em></span><span class="md">Fast route first (Calibre + Edge, about 10 times quicker). If it fails, Calibre takes over by itself.</span></button>
+          <button role="menuitemradio" aria-checked="false" data-v="calibre"><span class="mt">Calibre only<em>Standard</em></span><span class="md">Calibre's own PDF maker. The classic, proven way. Use it if a book looks wrong with Auto.</span></button>
+          <p class="mh">For PDF to other formats</p>
+          <button role="menuitemradio" aria-checked="false" data-v="ai" id="engAi"><span class="mt">AI reader (Marker)<em id="engAiTag">Best quality</em></span><span class="md" id="engAiDesc">Reads headings, tables and scanned pages with a model on your graphics card. Slower than Calibre. If it fails, Calibre takes over by itself.</span></button>
+        </div>
+      </div>
+      <span class="pillstat" id="calStat" title="Checking Calibre..."><span class="dot"></span><span id="calText">Checking Calibre...</span></span>
+      <button class="help-btn" id="helpBtn" aria-expanded="false" aria-controls="help" aria-label="Help">?</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden>
+    <p><b>Calibre is needed.</b> It is the free ebook program that does the real converting, and it was not found on this computer. Install Calibre opens its official download page (calibre-ebook.com). After installing, the app finds it by itself, or press Check again.</p>
+    <button class="btn edge" id="getCal">Install Calibre</button>
+    <button class="btn" id="chkCal">Check again</button>
+  </div>
+  <div class="help" id="help" hidden>
+    <ol>
+      <li>Pick a mode. In mode 1 you do not need to know the format, Foldy recognises it.</li>
+      <li>Add files: drop them anywhere on the window, or press <kbd>Ctrl</kbd> + <kbd>O</kbd>. Tabs and format buttons also work with the arrow keys.</li>
+      <li>Press Convert. Existing files are never overwritten; a number is added instead.</li>
+      <li>Copy-protected (DRM) books are reported, never unlocked. Everything stays on this computer.</li>
+    </ol>
+  </div>
+
+  <div class="main">
+    <section aria-label="Choose and convert">
+      <p class="eyebrow">Offline &middot; private &middot; no uploads</p>
+      <h1 class="title" aria-label="Ebook Converter" style="margin-top:0">
+        <span class="hbox cut" id="h1a"></span><span class="hbox b" id="h1b"></span>
+      </h1>
+      <p class="sub" id="sub"></p>
+
+      <div class="fmt" id="fmt" aria-label="Formats">
+        <div class="row"><span class="k" id="kFrom">FROM</span><div class="chips" id="chipsFrom" role="group" aria-labelledby="kFrom"></div></div>
+        <div class="row"><span class="k" id="kTo">TO</span><div class="chips" id="chipsTo" role="group" aria-labelledby="kTo"></div></div>
+      </div>
+
+      <div class="drop brk" id="drop">
+        <div class="bandrow"><svg aria-hidden="true" width="22" height="26" viewBox="0 0 22 26" fill="none"><path d="M2 1h12l6 6v18H2z" stroke="currentColor" stroke-width="2"/><path d="M14 1v6h6" stroke="currentColor" stroke-width="2"/><path d="M6 14h10M6 18h10" stroke="currentColor" stroke-width="2"/></svg>
+        <h2 id="dropTitle">DROP THE FILES HERE</h2></div>
+        <p id="dropHint"></p>
+        <div class="acts">
+          <button class="btn edge" id="choose">Choose files <kbd>Ctrl O</kbd></button>
+          <button class="link" id="folderBtn">Choose output folder</button>
+        </div>
+      </div>
+
+      <ul class="files" id="files" aria-label="Chosen files" hidden></ul>
+      <div class="saveto"><span class="k">SAVE TO</span><span id="saveTxt">Next to each original file</span><button class="link" id="resetFolder" hidden>Use original folders</button></div>
+
+    </section>
+
+    <section class="stage" id="stage" aria-label="Foldy the mascot">
+      <div class="bubble brk"><p id="say"></p><i class="tail" aria-hidden="true"></i></div>
+      <div class="ped" id="ped">
+        <div class="glow" aria-hidden="true"></div>
+        <div class="shadow" aria-hidden="true"></div>
+        <canvas class="clawd" id="clawd" width="40" height="32" role="img" aria-label="Foldy, the folder mascot. Click for a hop."></canvas>
+      </div>
+      <dl class="counts" aria-label="Totals">
+        <div><dd id="cDone"></dd><dt>DONE</dt></div>
+        <div><dd id="cSkip"></dd><dt>SKIPPED</dt></div>
+        <div><dd id="cFail"></dd><dt>FAILED</dt></div>
+      </dl>
+    </section>
+  </div>
+
+  <div class="go actionbar">
+    <button class="cta" id="convert" disabled><span class="g" aria-hidden="true"></span><span id="ctaTxt">Convert</span></button>
+    <button class="btn" id="cancel" hidden>Cancel <kbd>Esc</kbd></button>
+    <div class="progwrap"><div class="lab"><span id="progTxt">Choose files to begin</span><span id="progPct"></span></div><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barWrap" aria-label="Conversion progress"><i id="bar"></i></div></div>
+  </div>
+  <section class="results" aria-label="Results">
+    <header><span class="mono">Results</span><span class="mono n" id="resCount">0 files</span></header>
+    <ul class="list" id="list"><li class="empty" style="display:block;animation:none;border:0">Your results will show up here, one card per file, with the reason.</li></ul>
+  </section>
+  <footer class="foot"><span>Ctrl+O choose files</span><span>Ctrl+Enter convert</span><span>Esc cancel</span><span>Tab moves between buttons</span></footer>
+  <div class="sheet" id="sheet" role="dialog" aria-labelledby="sheetTitle" hidden>
+    <header><span class="mono" id="sheetTitle">Settings</span><button id="sheetClose" aria-label="Close settings">&#10005;</button></header>
+    <div class="grp"><span class="lab" id="lTheme">Theme</span>
+      <div class="seg" role="group" aria-labelledby="lTheme" id="segTheme">
+        <button class="chip" data-v="system" aria-pressed="true">System</button><button class="chip" data-v="light" aria-pressed="false">Light</button><button class="chip" data-v="dark" aria-pressed="false">Dark</button>
+      </div></div>
+    <div class="grp"><span class="lab" id="lPal">Colours</span>
+      <div class="seg" role="group" aria-labelledby="lPal" id="segPal">
+        <button class="chip" data-v="navy" aria-pressed="true">Navy</button><button class="chip" data-v="charcoal" aria-pressed="false">Charcoal</button>
+      </div></div>
+    <div class="grp"><span class="lab" id="lSpeed">Foldy's speed</span>
+      <div class="seg" role="group" aria-labelledby="lSpeed" id="segSpeed">
+        <button class="chip" data-v="1.5" aria-pressed="false">Slow</button><button class="chip" data-v="1" aria-pressed="true">Normal</button><button class="chip" data-v="0.7" aria-pressed="false">Fast</button>
+      </div></div>
+    <div class="grp"><button class="switch" id="calm" role="switch" aria-checked="false"><span>Calm: stop all movement</span><span class="tr"></span></button>
+      <p class="note">Your choices are saved on this computer only.</p></div>
+  </div>
+  <button class="sleeper" id="sleeper" aria-haspopup="dialog" aria-expanded="false" aria-controls="sheet" aria-label="Settings. Foldy is sleeping; click to open theme and other settings. Drag Foldy, or press Shift and arrow keys, to move it."></button>
+  <div class="sr" aria-live="polite" id="live"></div>
+</main>
+
+<script>window.EC_TOKEN="__TOKEN__";</script>
+<script src="/app.js"></script>
+</body>
+</html>

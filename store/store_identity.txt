@@ -1,0 +1,7 @@
+# Copy these from Partner Center: your app > Product management > Product identity.
+# Until you fill them in, the build uses TEST values (good only for a test install on this PC).
+PACKAGE_NAME=FoldyEbookConverter.Test
+PUBLISHER=CN=EbookConverterTest, OID.2.25.311729368913984317654407730594956997722=1
+PUBLISHER_DISPLAY_NAME=Ebook Converter test
+DISPLAY_NAME=Foldy Ebook Converter
+VERSION=1.0.0.0
