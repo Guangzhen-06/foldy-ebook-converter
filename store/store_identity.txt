@@ -1,7 +1,7 @@
-# Copy these from Partner Center: your app > Product management > Product identity.
-# Until you fill them in, the build uses TEST values (good only for a test install on this PC).
-PACKAGE_NAME=FoldyEbookConverter.Test
-PUBLISHER=CN=EbookConverterTest, OID.2.25.311729368913984317654407730594956997722=1
-PUBLISHER_DISPLAY_NAME=Ebook Converter test
+# Copied from Partner Center: Foldy Ebook Converter > Product management > Product identity (2026-12-04).
+# Store ID 9MT989KFHXBN  -  https://apps.microsoft.com/detail/9MT989KFHXBN
+PACKAGE_NAME=Guangzhen.FoldyEbookConverter
+PUBLISHER=CN=5AFBD871-D69F-4BF0-B2C3-72F2DF7B1108
+PUBLISHER_DISPLAY_NAME=Guangzhen
 DISPLAY_NAME=Foldy Ebook Converter
 VERSION=1.0.0.0
